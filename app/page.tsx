@@ -117,6 +117,11 @@ export default function Home() {
               <Download size={15} /> Export Excel
             </button>
             <EmailForm />
+            <button onClick={runSetup} disabled={setupLoading}
+              className="flex items-center gap-2 px-3 py-2 bg-slate-700 text-slate-300 text-xs rounded-lg hover:bg-slate-600 disabled:opacity-50 transition-colors"
+              title="Re-run database setup to add new tables and seed data">
+              {setupLoading ? 'Setting up…' : '⚙ Re-run Setup'}
+            </button>
             <button onClick={fetchAll} className="p-2 text-slate-400 hover:text-white transition-colors" title="Refresh">
               <RefreshCw size={16} />
             </button>
