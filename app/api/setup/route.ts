@@ -38,6 +38,84 @@ export async function POST() {
     `;
 
     await sql`
+      CREATE TABLE IF NOT EXISTS equipment_categories (
+        id SERIAL PRIMARY KEY,
+        name TEXT NOT NULL UNIQUE,
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      )
+    `;
+
+    await sql`
+      CREATE TABLE IF NOT EXISTS equipment (
+        id SERIAL PRIMARY KEY,
+        name TEXT NOT NULL,
+        category_id INTEGER REFERENCES equipment_categories(id) ON DELETE SET NULL,
+        rack_id INTEGER REFERENCES racks(id) ON DELETE SET NULL,
+        storage_location_id INTEGER REFERENCES storage_locations(id) ON DELETE SET NULL,
+        manufacturer TEXT,
+        model TEXT,
+        asset_tag TEXT,
+        quantity INTEGER NOT NULL DEFAULT 1,
+        u_position INTEGER,
+        u_height INTEGER DEFAULT 1,
+        notes TEXT,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      )
+    `;
+
+    // Seed default equipment categories
+    await sql`
+      INSERT INTO equipment_categories (name)
+      VALUES
+        ('Passive Networking'),
+        ('Power'),
+        ('Cooling'),
+        ('Cable Management'),
+        ('Tools'),
+        ('Consumables'),
+        ('Other')
+      ON CONFLICT (name) DO NOTHING
+    `;
+
+    // Seed sample equipment
+    await sql`
+      INSERT INTO equipment (name, category_id, rack_id, manufacturer, model, quantity, u_position, u_height, notes)
+      SELECT 'Patch Panel 24-port', ec.id, r.id, 'Panduit', 'CPPL24WBLY', 2, 39, 1, 'Cat6A patch panel'
+      FROM equipment_categories ec, racks r
+      WHERE ec.name = 'Passive Networking' AND r.rack_id = 'RACK-A1'
+      ON CONFLICT DO NOTHING
+    `;
+    await sql`
+      INSERT INTO equipment (name, category_id, rack_id, manufacturer, model, quantity, u_position, u_height, notes)
+      SELECT 'Blanking Panel 1U', ec.id, r.id, 'APC', 'AR8135BLK', 10, NULL, 1, '10 units for empty U-slots'
+      FROM equipment_categories ec, racks r
+      WHERE ec.name = 'Passive Networking' AND r.rack_id = 'RACK-A1'
+      ON CONFLICT DO NOTHING
+    `;
+    await sql`
+      INSERT INTO equipment (name, category_id, storage_location_id, manufacturer, quantity, notes)
+      SELECT 'Cat6A Patch Cable 3ft', ec.id, s.id, 'Belden', 50, 'Blue — standard node cables'
+      FROM equipment_categories ec, storage_locations s
+      WHERE ec.name = 'Cable Management' AND s.name = 'Storage Room A'
+      ON CONFLICT DO NOTHING
+    `;
+    await sql`
+      INSERT INTO equipment (name, category_id, storage_location_id, manufacturer, model, quantity, notes)
+      SELECT 'Rack Crimping Tool', ec.id, s.id, 'Klein Tools', 'VDV226-110', 1, 'Shared tool — sign out in lab log'
+      FROM equipment_categories ec, storage_locations s
+      WHERE ec.name = 'Tools' AND s.name = 'Storage Room A'
+      ON CONFLICT DO NOTHING
+    `;
+    await sql`
+      INSERT INTO equipment (name, category_id, rack_id, manufacturer, model, quantity, u_position, u_height, notes)
+      SELECT 'Horizontal Cable Manager 1U', ec.id, r.id, 'Panduit', 'WMPHE', 3, 41, 1, 'Between switch and patch panel'
+      FROM equipment_categories ec, racks r
+      WHERE ec.name = 'Cable Management' AND r.rack_id = 'RACK-B2'
+      ON CONFLICT DO NOTHING
+    `;
+
+    await sql`
       CREATE TABLE IF NOT EXISTS storage_locations (
         id SERIAL PRIMARY KEY,
         name TEXT NOT NULL UNIQUE,

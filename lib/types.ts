@@ -32,6 +32,32 @@ export interface StorageLocation {
   device_count?: number;
 }
 
+export interface EquipmentCategory {
+  id: number;
+  name: string;
+  created_at: string;
+}
+
+export interface Equipment {
+  id: number;
+  name: string;
+  category_id: number | null;
+  category_name?: string | null;
+  rack_id: number | null;
+  rack_label?: string | null;
+  storage_location_id: number | null;
+  storage_location_name?: string | null;
+  manufacturer: string | null;
+  model: string | null;
+  asset_tag: string | null;
+  quantity: number;
+  u_position: number | null;
+  u_height: number | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export type DeviceStatus = 'Active' | 'Staged' | 'Spare' | 'Decommissioned';
 export type PingStatus = 'up' | 'down' | 'degraded' | 'unknown';
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { Device, Rack, Lab, Log, Connection, StorageLocation } from '@/lib/types';
+import { Device, Rack, Lab, Log, Connection, StorageLocation, Equipment, EquipmentCategory } from '@/lib/types';
 import DeviceTable from '@/components/DeviceTable';
 import RackManager from '@/components/RackManager';
 import LabContact from '@/components/LabContact';
@@ -11,9 +11,11 @@ import ConnectionsTable from '@/components/ConnectionsTable';
 import RackElevation from '@/components/RackElevation';
 import DeviceForm from '@/components/DeviceForm';
 import OffRackInventory from '@/components/OffRackInventory';
-import { RefreshCw, Download, Wifi, Database, PlusCircle } from 'lucide-react';
+import EquipmentForm from '@/components/EquipmentForm';
+import EquipmentTable from '@/components/EquipmentTable';
+import { RefreshCw, Download, Wifi, Database, PlusCircle, Wrench } from 'lucide-react';
 
-type Tab = 'devices' | 'off-rack' | 'connections' | 'elevation' | 'racks';
+type Tab = 'devices' | 'off-rack' | 'connections' | 'elevation' | 'racks' | 'equipment';
 
 export default function Home() {
   const [devices, setDevices] = useState<Device[]>([]);
@@ -22,25 +24,31 @@ export default function Home() {
   const [logs, setLogs] = useState<Log[]>([]);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [storageLocations, setStorageLocations] = useState<StorageLocation[]>([]);
+  const [equipment, setEquipment] = useState<Equipment[]>([]);
+  const [categories, setCategories] = useState<EquipmentCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [pingingAll, setPingingAll] = useState(false);
   const [setupLoading, setSetupLoading] = useState(false);
   const [filterRack, setFilterRack] = useState<string>('all');
   const [activeTab, setActiveTab] = useState<Tab>('devices');
   const [showDeviceForm, setShowDeviceForm] = useState(false);
+  const [showEquipmentForm, setShowEquipmentForm] = useState(false);
 
   const fetchAll = useCallback(async () => {
-    const [devRes, rackRes, labRes, logRes, connRes, storRes] = await Promise.all([
+    const [devRes, rackRes, labRes, logRes, connRes, storRes, eqRes, catRes] = await Promise.all([
       fetch('/api/devices'),
       fetch('/api/racks'),
       fetch('/api/lab'),
       fetch('/api/logs'),
       fetch('/api/connections'),
       fetch('/api/storage'),
+      fetch('/api/equipment'),
+      fetch('/api/equipment-categories'),
     ]);
-    const [devData, rackData, labData, logData, connData, storData] = await Promise.all([
+    const [devData, rackData, labData, logData, connData, storData, eqData, catData] = await Promise.all([
       devRes.json(), rackRes.json(), labRes.json(),
       logRes.json(), connRes.json(), storRes.json(),
+      eqRes.json(), catRes.json(),
     ]);
     setDevices(Array.isArray(devData) ? devData : []);
     setRacks(Array.isArray(rackData) ? rackData : []);
@@ -48,6 +56,8 @@ export default function Home() {
     setLogs(Array.isArray(logData) ? logData : []);
     setConnections(Array.isArray(connData) ? connData : []);
     setStorageLocations(Array.isArray(storData) ? storData : []);
+    setEquipment(Array.isArray(eqData) ? eqData : []);
+    setCategories(Array.isArray(catData) ? catData : []);
     setLoading(false);
   }, []);
 
@@ -92,6 +102,7 @@ export default function Home() {
   const TABS: { id: Tab; label: string; count?: number }[] = [
     { id: 'devices',     label: 'Active Devices',  count: activeDevices.length },
     { id: 'off-rack',    label: '📦 Off-Rack',      count: offRackDevices.length },
+    { id: 'equipment',   label: '🔧 Equipment',     count: equipment.length },
     { id: 'connections', label: 'Connections',      count: connections.length },
     { id: 'elevation',   label: '🏗 Elevation' },
     { id: 'racks',       label: 'Racks',            count: racks.length },
@@ -112,6 +123,10 @@ export default function Home() {
             <button onClick={() => setShowDeviceForm(true)}
               className="flex items-center gap-2 px-4 py-2 bg-blue-500 text-white text-sm rounded-lg hover:bg-blue-400 transition-colors">
               <PlusCircle size={15} /> Add Device
+            </button>
+            <button onClick={() => setShowEquipmentForm(true)}
+              className="flex items-center gap-2 px-4 py-2 bg-slate-600 text-white text-sm rounded-lg hover:bg-slate-500 transition-colors">
+              <Wrench size={15} /> Add Equipment
             </button>
             <button onClick={pingAll} disabled={pingingAll}
               className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">
@@ -205,6 +220,16 @@ export default function Home() {
           <OffRackInventory devices={offRackDevices} storageLocations={storageLocations} onUpdate={fetchAll} />
         )}
 
+        {activeTab === 'equipment' && (
+          <EquipmentTable
+            equipment={equipment}
+            categories={categories}
+            racks={racks}
+            storageLocations={storageLocations}
+            onUpdate={fetchAll}
+          />
+        )}
+
         {activeTab === 'connections' && (
           <ConnectionsTable connections={connections} devices={devices} onUpdate={fetchAll} />
         )}
@@ -225,6 +250,16 @@ export default function Home() {
           storageLocations={storageLocations}
           onSaved={() => { setShowDeviceForm(false); fetchAll(); }}
           onCancel={() => setShowDeviceForm(false)}
+        />
+      )}
+      {showEquipmentForm && (
+        <EquipmentForm
+          racks={racks}
+          storageLocations={storageLocations}
+          categories={categories}
+          onSaved={() => { setShowEquipmentForm(false); fetchAll(); }}
+          onCancel={() => setShowEquipmentForm(false)}
+          onCategoryAdded={cat => setCategories(prev => [...prev, cat].sort((a, b) => a.name.localeCompare(b.name)))}
         />
       )}
     </div>
