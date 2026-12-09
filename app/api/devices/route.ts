@@ -9,21 +9,22 @@ export async function GET(req: NextRequest) {
     let rows;
     if (rackId) {
       rows = await sql`
-        SELECT d.*, r.rack_id AS rack_label
+        SELECT d.*, r.rack_id AS rack_label, s.name AS storage_location_name
         FROM devices d
-        JOIN racks r ON r.id = d.rack_id
+        LEFT JOIN racks r ON r.id = d.rack_id
+        LEFT JOIN storage_locations s ON s.id = d.storage_location_id
         WHERE d.rack_id = ${rackId}
         ORDER BY d.hostname
       `;
     } else {
       rows = await sql`
-        SELECT d.*, r.rack_id AS rack_label
+        SELECT d.*, r.rack_id AS rack_label, s.name AS storage_location_name
         FROM devices d
-        JOIN racks r ON r.id = d.rack_id
-        ORDER BY r.rack_id, d.hostname
+        LEFT JOIN racks r ON r.id = d.rack_id
+        LEFT JOIN storage_locations s ON s.id = d.storage_location_id
+        ORDER BY d.device_status, r.rack_id, d.hostname
       `;
     }
-
     return NextResponse.json(rows);
   } catch (error) {
     return NextResponse.json({ error: String(error) }, { status: 500 });
@@ -34,13 +35,11 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const {
-      rack_id, hostname, ip_addresses, hw_type, manufacturer,
-      model, serial_number, install_date, os_version, notes
+      rack_id, storage_location_id, device_status,
+      hostname, ip_addresses, hw_type, manufacturer,
+      model, serial_number, install_date, os_version,
+      u_position, u_height, notes
     } = body;
-
-    if (!rack_id) {
-      return NextResponse.json({ error: 'rack_id is required' }, { status: 400 });
-    }
 
     const ipArray = Array.isArray(ip_addresses)
       ? ip_addresses
@@ -48,19 +47,23 @@ export async function POST(req: NextRequest) {
 
     const rows = await sql`
       INSERT INTO devices (
-        rack_id, hostname, ip_addresses, hw_type, manufacturer,
-        model, serial_number, install_date, os_version, notes
+        rack_id, storage_location_id, device_status,
+        hostname, ip_addresses, hw_type, manufacturer,
+        model, serial_number, install_date, os_version,
+        u_position, u_height, notes
       )
       VALUES (
-        ${rack_id}, ${hostname}, ${ipArray}, ${hw_type}, ${manufacturer},
-        ${model}, ${serial_number}, ${install_date || null}, ${os_version}, ${notes}
+        ${rack_id || null}, ${storage_location_id || null}, ${device_status || 'Active'},
+        ${hostname}, ${ipArray}, ${hw_type}, ${manufacturer},
+        ${model}, ${serial_number}, ${install_date || null}, ${os_version},
+        ${u_position || null}, ${u_height || 1}, ${notes}
       )
       RETURNING *
     `;
 
     await sql`
       INSERT INTO logs (event_type, entity_type, entity_id, message)
-      VALUES ('CREATE', 'device', ${rows[0].id}, ${`Device ${hostname} created in rack ${rack_id}`})
+      VALUES ('CREATE', 'device', ${rows[0].id}, ${`Device ${hostname || 'unnamed'} created`})
     `;
 
     return NextResponse.json(rows[0], { status: 201 });

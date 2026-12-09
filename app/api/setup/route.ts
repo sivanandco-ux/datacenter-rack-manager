@@ -38,9 +38,22 @@ export async function POST() {
     `;
 
     await sql`
+      CREATE TABLE IF NOT EXISTS storage_locations (
+        id SERIAL PRIMARY KEY,
+        name TEXT NOT NULL UNIQUE,
+        building TEXT,
+        description TEXT,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      )
+    `;
+
+    await sql`
       CREATE TABLE IF NOT EXISTS devices (
         id SERIAL PRIMARY KEY,
         rack_id INTEGER REFERENCES racks(id) ON DELETE CASCADE,
+        storage_location_id INTEGER REFERENCES storage_locations(id) ON DELETE SET NULL,
+        device_status TEXT NOT NULL DEFAULT 'Active',
         hostname TEXT,
         ip_addresses TEXT[],
         hw_type TEXT,
@@ -88,10 +101,22 @@ export async function POST() {
       )
     `;
 
-    // Add u_position / u_height columns if upgrading from older schema
+    // Add new columns if upgrading from older schema
     await sql`ALTER TABLE devices ADD COLUMN IF NOT EXISTS u_position INTEGER`;
     await sql`ALTER TABLE devices ADD COLUMN IF NOT EXISTS u_height INTEGER DEFAULT 1`;
     await sql`ALTER TABLE racks ADD COLUMN IF NOT EXISTS total_u INTEGER DEFAULT 42`;
+    await sql`ALTER TABLE devices ADD COLUMN IF NOT EXISTS device_status TEXT NOT NULL DEFAULT 'Active'`;
+    await sql`ALTER TABLE devices ADD COLUMN IF NOT EXISTS storage_location_id INTEGER REFERENCES storage_locations(id) ON DELETE SET NULL`;
+
+    // Seed storage locations
+    await sql`
+      INSERT INTO storage_locations (name, building, description)
+      VALUES
+        ('Storage Room A', 'Building A', 'Shelving units A1–A8, spare and staging hardware'),
+        ('Storage Room B', 'Building B', 'Cold storage, decommissioned hardware awaiting disposal'),
+        ('Staging Area C3', 'Building C', 'Pre-rack staging area next to RACK-C3')
+      ON CONFLICT (name) DO NOTHING
+    `;
 
     // Seed racks
     await sql`
@@ -182,6 +207,26 @@ export async function POST() {
       INSERT INTO devices (rack_id, hostname, ip_addresses, hw_type, manufacturer, model, serial_number, install_date, os_version, notes, u_position, u_height)
       SELECT r.id, 'pdu-c3-01', ARRAY[]::TEXT[], 'PDU', 'APC', 'AP7900', 'APCPDU7900X003', '2023-06-01', NULL, 'Rack PDU', 1, 1
       FROM racks r WHERE r.rack_id = 'RACK-C3'
+      ON CONFLICT DO NOTHING
+    `;
+
+    // Seed spare / staged / decommissioned devices
+    await sql`
+      INSERT INTO devices (rack_id, storage_location_id, device_status, hostname, ip_addresses, hw_type, manufacturer, model, serial_number, install_date, notes)
+      SELECT NULL, s.id, 'Spare', 'spare-sw-01', ARRAY[]::TEXT[], 'Switch', 'Cisco', 'Catalyst 9200', 'FDO2201X0B2', '2022-06-10', 'Spare switch — ready to deploy'
+      FROM storage_locations s WHERE s.name = 'Storage Room A'
+      ON CONFLICT DO NOTHING
+    `;
+    await sql`
+      INSERT INTO devices (rack_id, storage_location_id, device_status, hostname, ip_addresses, hw_type, manufacturer, model, serial_number, install_date, notes)
+      SELECT NULL, s.id, 'Staged', 'srv-staging-01', ARRAY[]::TEXT[], 'Server', 'Dell', 'PowerEdge R760', 'DELLR760X9901', '2024-11-01', 'Being staged for RACK-B2 — awaiting OS install'
+      FROM storage_locations s WHERE s.name = 'Staging Area C3'
+      ON CONFLICT DO NOTHING
+    `;
+    await sql`
+      INSERT INTO devices (rack_id, storage_location_id, device_status, hostname, ip_addresses, hw_type, manufacturer, model, serial_number, install_date, notes)
+      SELECT NULL, s.id, 'Decommissioned', 'old-fw-01', ARRAY[]::TEXT[], 'Firewall', 'Juniper', 'SRX345', 'JNPSRX345X0099', '2019-03-15', 'End of life — pending secure disposal. Contains config backups.'
+      FROM storage_locations s WHERE s.name = 'Storage Room B'
       ON CONFLICT DO NOTHING
     `;
 

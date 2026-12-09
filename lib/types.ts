@@ -22,12 +22,26 @@ export interface Rack {
   total_u?: number;
 }
 
+export interface StorageLocation {
+  id: number;
+  name: string;
+  building: string | null;
+  description: string | null;
+  created_at: string;
+  updated_at: string;
+  device_count?: number;
+}
+
+export type DeviceStatus = 'Active' | 'Staged' | 'Spare' | 'Decommissioned';
 export type PingStatus = 'up' | 'down' | 'degraded' | 'unknown';
 
 export interface Device {
   id: number;
-  rack_id: number;
-  rack_label?: string;
+  rack_id: number | null;
+  rack_label?: string | null;
+  storage_location_id: number | null;
+  storage_location_name?: string | null;
+  device_status: DeviceStatus;
   hostname: string | null;
   ip_addresses: string[];
   hw_type: string | null;
