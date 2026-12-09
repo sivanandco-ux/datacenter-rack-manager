@@ -19,6 +19,7 @@ export interface Rack {
   created_at: string;
   updated_at: string;
   device_count?: number;
+  total_u?: number;
 }
 
 export type PingStatus = 'up' | 'down' | 'degraded' | 'unknown';
@@ -36,9 +37,31 @@ export interface Device {
   install_date: string | null;
   os_version: string | null;
   notes: string | null;
+  u_position: number | null;
+  u_height: number | null;
   last_ping_status: PingStatus;
   last_ping_latency_ms: number | null;
   last_pinged_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ConnectionType = 'Physical' | 'Logical';
+export type ConnectionProtocol = 'Ethernet' | 'PCIe' | 'CXL' | 'Fiber' | 'Power' | 'InfiniBand' | 'USB' | 'Other';
+
+export interface Connection {
+  id: number;
+  from_device_id: number;
+  to_device_id: number;
+  from_hostname?: string | null;
+  to_hostname?: string | null;
+  from_rack?: string | null;
+  to_rack?: string | null;
+  connection_type: ConnectionType;
+  protocol: ConnectionProtocol;
+  port_from: string | null;
+  port_to: string | null;
+  notes: string | null;
   created_at: string;
   updated_at: string;
 }
